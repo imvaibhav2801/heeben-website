@@ -74,3 +74,15 @@ The new tables are created automatically on startup. Keep `HEEBEN_DB` on persist
 
 ### Heeben Rewards redemption
 Customers earn 10 points when a booking is marked completed. Available vouchers are 100 points = ₹50 off, 200 points = ₹120 off, and 500 points = ₹350 off. Customers redeem from My Dashboard → Heeben Rewards. The single-use voucher code is shown in their account. A garage owner can verify it using the authenticated `POST /api/owner/rewards/verify` endpoint with `{ "code": "HBCODE"`; a successful response returns the discount amount and marks the voucher as Used. The garage applies the discount manually to the service bill. The rewards redemption table is created automatically at server startup; existing points are preserved.
+
+
+## Vercel frontend + Render backend (alternative deployment)
+
+If the website frontend stays on Vercel while the Python API runs on Render:
+
+1. Deploy the Python service on Render and configure durable storage as described above.
+2. In Vercel → Project → Settings → Environment Variables, set `HEEBEN_API_URL` to the Render service origin (for example `https://your-service.onrender.com`, with no trailing slash).
+3. Redeploy the Vercel project. The `api/[...path].js` function forwards `/api/*` requests and session cookies to that backend.
+4. Test `/api/me` (logged out should return `{"user":null}`), create a customer account, create a garage-owner account, publish a garage, and submit a booking request.
+
+Do not use a static rewrite to a hard-coded Render URL: it bypasses the configured proxy and can point to an outdated service.

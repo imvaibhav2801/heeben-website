@@ -169,7 +169,7 @@ function garageCard(g, compact) {
   <div class="garage-card-content"><div class="garage-top"><h3>${esc(g.name)}</h3>${rating}</div><p>⌖ ${esc(g.area)}${dist}${g.lat != null ? ` <a class="dir-link" href="${directionsUrl(g)}" target="_blank" rel="noopener">Directions ↗</a>` : ''}</p>
   <div>${g.services.slice(0, 3).map(x => `<span class="tag">${esc(x.service)}</span>`).join('')}</div>
   <div class="garage-card-bottom"><span><b>${g.min_price != null ? 'From ' + money(g.min_price) : '—'}</b><small>Indicative starting price</small></span>
-  <span class="card-btns"><button class="btn btn-outline" data-action="viewGarage" data-id="${g.id}">Details</button><button class="btn btn-navy" data-action="book" data-id="${g.id}">Request ↗</button></span></div></div></article>`;
+  <span class="card-btns"><button class="btn btn-outline" data-action="viewGarage" data-id="${g.id}">Details</button>${g.is_sample ? '<span class="hint">Demo only</span>' : `<button class="btn btn-navy" data-action="book" data-id="${g.id}">Request ↗</button>`}</span></div></div></article>`;
 }
 let usingFallback = false;
 async function fetchGarages(params) {
