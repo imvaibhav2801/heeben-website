@@ -4,7 +4,7 @@
 // so the browser keeps the HttpOnly session cookie on heeben.com while this
 // function forwards requests to the Render Python service.
 module.exports = async function handler(req, res) {
-  const backend = (process.env.HEEBEN_API_URL || '').trim().replace(/\\/+$/, '');
+  const backend = (process.env.HEEBEN_API_URL || '').trim().replace(/\/+$/, '');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
