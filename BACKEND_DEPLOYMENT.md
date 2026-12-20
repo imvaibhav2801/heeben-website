@@ -29,7 +29,12 @@ The included `render.yaml` and `Dockerfile` are configured for Render:
 6. Wait for the service health check at `/` to pass. Test customer signup, garage-owner signup, garage creation and a booking before inviting real users.
 7. For a custom domain, add it under the Render service's **Settings → Custom Domains**, then apply the DNS records Render gives you at your registrar.
 
-The current frontend calls relative `/api/*` URLs and uses same-origin session cookies. Therefore, the simplest production setup is to serve the frontend and backend together from this Render service and point the production domain to Render. If you keep the current Vercel site as the production frontend, a separate cross-origin API configuration (CORS, cookie and frontend API URL changes) is required; do not simply point the frontend at the Render API without that work.
+The frontend calls relative `/api/*` URLs and uses same-origin HttpOnly session cookies. You can either serve the full application from Render, or keep the frontend on Vercel and use the included `api/[...path].js` serverless proxy. For the Vercel option:
+1. Deploy the Python backend on Render and keep its persistent disk mounted at `/data`.
+2. In Vercel → Project → Settings → Environment Variables, set `HEEBEN_API_URL` to the Render service origin (for example `https://your-service.onrender.com`, with no trailing slash) for Production, Preview and Development as required.
+3. Redeploy Vercel after saving the variable. The Vercel catch-all function forwards `/api/*` requests and the HttpOnly session cookie to Render, then relays the response cookie back to the browser.
+4. Verify `https://YOUR-DOMAIN/api/me` returns `{"user":null}` when logged out, then test customer signup/login, garage-owner signup/login, garage creation and a booking.
+Do not set the variable to a guessed Render URL: use the exact service URL shown in your Render dashboard.
 
 ## Local testing
 
