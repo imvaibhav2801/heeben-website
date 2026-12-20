@@ -123,7 +123,7 @@ function requireLogin(role, then) {
 $('#loginBtn').onclick = () => me ? go(me.role === 'owner' ? 'garage' : 'account') : openAuth('login', 'customer');
 $('#signupBtn').onclick = async () => { if (!me) return openAuth('signup', 'customer'); await api('/logout', 'POST', {}).catch(() => {}); setUser(null); go('home'); show('home'); toast('Logged out.'); };
 $('#switchAuth').onclick = () => openAuth(authMode === 'signup' ? 'login' : 'signup');
-$('#roleToggle').onclick = e => { const b = e.target.closest('[data-role]'); if (b) { authRole = b.dataset.role; $$('#roleToggle button').forEach(x => x.classList.toggle('selected', x === b)); } };
+$('#roleToggle').onclick = e => { const b = e.target.closest('[data-role]'); if (b) openAuth(authMode, b.dataset.role); };
 
 /* ---------- global events ---------- */
 document.addEventListener('click', e => {
@@ -328,7 +328,7 @@ async function renderGarageMap(partners=[]) {
     links.innerHTML = allMapped.length ? `<h3 class="map-list-title">Nearby garages (${allMapped.length})</h3>${allMapped.map(g=>{
       const phone = String(g.phone || '').trim(), tel = phone.replace(/[^+0-9]/g, '');
       const distance = g.distance_km != null ? ` · ${g.distance_km} km` : '';
-      return `<div class="nearby-garage-row"><span><b>${esc(g.name)}</b><small>${esc(g.area || g.address || 'Nearby area')}${distance}${g._kind === 'partner' ? ' · Heeben partner' : ''}</small>${phone ? `<small>☎ <a href="tel:${esc(tel)}">${esc(phone)}</a></small>` : '<small>Phone number not listed</small>'}</span><span class="map-row-actions"><a href="${mapDirections(g.lat,g.lng,g.name,g.area || g.address)}" target="_blank" rel="noopener">Directions ↗</a>${phone ? `<a href="tel:${esc(tel)}">Call ↗</a>` : ''}</span></div>`;
+      return `<div class="nearby-garage-row"><span><b>${esc(g.name)}</b><small>${esc(g.area || g.address || 'Nearby area')}${distance}${g._kind === 'partner' ? ' · Heeben partner' : ' · Independent garage (not on Heeben)'}</small>${phone ? `<small>☎ <a href="tel:${esc(tel)}">${esc(phone)}</a></small>` : '<small>Phone number not listed</small>'}</span><span class="map-row-actions"><a href="${mapDirections(g.lat,g.lng,g.name,g.area || g.address)}" target="_blank" rel="noopener">Directions ↗</a>${phone ? `<a href="tel:${esc(tel)}">Call ↗</a>` : ''}</span></div>`;
     }).join('')}` : '<p class="hint">No garage locations were found in this search area. Try increasing the search radius.</p>';
   }
   if (points.length > 1) garageMap.fitBounds(L.featureGroup(points).getBounds().pad(.16),{maxZoom:15});
