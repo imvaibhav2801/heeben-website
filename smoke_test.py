@@ -1,5 +1,5 @@
 """End-to-end smoke test for Heeben's public customer/garage booking flow.
-Run from project root: python3 tests/smoke_test.py
+Run from project root: python3 smoke_test.py
 """
 import http.cookiejar
 import importlib.util
@@ -11,7 +11,7 @@ import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("heeben_server", ROOT / "server.py")
 app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app)
@@ -57,6 +57,17 @@ def main():
             assert call(customer, base, "/api/signup", "POST", {
                 "name": "Customer", "email": "customer@example.test",
                 "password": "StrongPass123", "role": "customer"})[0] == 200
+            # Verify sessions survive requests and both account types can log back in.
+            status, identity = call(owner, base, "/api/me")
+            assert status == 200 and identity["user"]["role"] == "owner", identity
+            status, identity = call(customer, base, "/api/me")
+            assert status == 200 and identity["user"]["role"] == "customer", identity
+            assert call(owner, base, "/api/logout", "POST", {})[0] == 200
+            status, identity = call(owner, base, "/api/me")
+            assert status == 200 and identity["user"] is None, identity
+            status, logged_in = call(owner, base, "/api/login", "POST", {
+                "email": "owner@example.test", "password": "StrongPass123"})
+            assert status == 200 and logged_in["user"]["role"] == "owner", logged_in
             status, vehicle = call(customer, base, "/api/vehicles", "POST", {
                 "type": "Car", "model": "Honda City", "reg": "KA01AB1234"})
             assert status == 200, vehicle
@@ -116,7 +127,7 @@ def main():
             assert status == 200 and "noise" in ai["category"].lower(), ai
             status, page = call(anonymous, base, "/")
             assert status == 200 and "Heeben" in page
-            print("PASS: core marketplace flow, customer dashboard, vehicle history, rewards earn/redeem/voucher verification and vehicle assistant.")
+            print("PASS: customer + garage signup/login/session, garage listing, booking lifecycle, quotation, reviews, dashboard, vehicle history, rewards, voucher verification and vehicle assistant.")
         finally:
             server.shutdown()
             server.server_close()
