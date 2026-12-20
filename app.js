@@ -71,13 +71,19 @@ function openModal(id) { const m = $('#' + id); m.classList.add('open'); setTime
 function closeModals() { $$('.modal-backdrop.open').forEach(m => m.classList.remove('open')); }
 function openAuth(mode, role) {
   authMode = mode; if (role) authRole = role;
-  $('#authTitle').textContent = mode === 'signup' ? 'Create your account.' : 'Welcome back.';
-  $('#authSubmit').textContent = mode === 'signup' ? 'Create account' : 'Log in';
-  $('#nameField').style.display = $('#roleToggle').style.display = mode === 'signup' ? '' : 'none';
+  const accountLabel = authRole === 'owner' ? 'garage partner' : 'customer';
+  $('#authTitle').textContent = mode === 'signup'
+    ? (authRole === 'owner' ? 'Register your garage.' : 'Create your customer account.')
+    : (authRole === 'owner' ? 'Garage partner login.' : 'Customer login.');
+  $('#authSubmit').textContent = mode === 'signup'
+    ? (authRole === 'owner' ? 'Create garage account' : 'Create customer account')
+    : (authRole === 'owner' ? 'Log in as garage' : 'Log in as customer');
+  $('#roleToggle').style.display = '';
+  $('#nameField').style.display = mode === 'signup' ? '' : 'none';
   $('#authName').required = mode === 'signup';
   $('#authPassword').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
   $('#switchAuth').textContent = mode === 'signup' ? 'Already have an account? Log in' : 'New here? Create an account';
-  $$('#roleToggle button').forEach(b => b.classList.toggle('selected', b.dataset.role === authRole));
+  $('#roleToggle button').forEach(b => b.classList.toggle('selected', b.dataset.role === authRole));
   $('#authMessage').textContent = ''; openModal('authModal');
 }
 function setUser(u) {
@@ -98,6 +104,12 @@ $('#authForm').onsubmit = async e => {
   if (authMode === 'signup') { body.name = $('#authName').value.trim(); body.role = authRole; }
   try {
     const r = await api(authMode === 'signup' ? '/signup' : '/login', 'POST', body);
+    if (authMode === 'login' && r.user.role !== authRole) {
+      await api('/logout', 'POST', {}).catch(() => {});
+      throw new Error(r.user.role === 'owner'
+        ? 'This is a garage-owner account. Select “I run a garage” and log in again.'
+        : 'This is a customer account. Select “I’m a vehicle owner” and log in again.');
+    }
     setUser(r.user); closeModals(); $('#authForm').reset(); toast(`Welcome${authMode === 'signup' ? '' : ' back'}, ${r.user.name.split(' ')[0]}!`);
     const after = pendingAfterAuth; pendingAfterAuth = null;
     if (after) after(); else if (r.user.role === 'owner' && location.hash !== '#garage') go('garage'); else show(location.hash.slice(1) || 'home');
@@ -108,7 +120,7 @@ function requireLogin(role, then) {
   if (!me) { pendingAfterAuth = then; openAuth('login', role); toast('Please log in or create an account first.'); return false; }
   return true;
 }
-$('#loginBtn').onclick = () => me ? go('account') : openAuth('login');
+$('#loginBtn').onclick = () => me ? go(me.role === 'owner' ? 'garage' : 'account') : openAuth('login', 'customer');
 $('#signupBtn').onclick = async () => { if (!me) return openAuth('signup', 'customer'); await api('/logout', 'POST', {}).catch(() => {}); setUser(null); go('home'); show('home'); toast('Logged out.'); };
 $('#switchAuth').onclick = () => openAuth(authMode === 'signup' ? 'login' : 'signup');
 $('#roleToggle').onclick = e => { const b = e.target.closest('[data-role]'); if (b) { authRole = b.dataset.role; $$('#roleToggle button').forEach(x => x.classList.toggle('selected', x === b)); } };
