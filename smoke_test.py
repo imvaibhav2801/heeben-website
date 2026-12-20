@@ -68,6 +68,11 @@ def main():
             status, logged_in = call(owner, base, "/api/login", "POST", {
                 "email": "owner@example.test", "password": "StrongPass123"})
             assert status == 200 and logged_in["user"]["role"] == "owner", logged_in
+            # Repeated successful sign-ins must not exhaust the failed-login throttle.
+            for _ in range(10):
+                status, logged_in = call(owner, base, "/api/login", "POST", {
+                    "email": "owner@example.test", "password": "StrongPass123"})
+                assert status == 200 and logged_in["user"]["role"] == "owner", logged_in
             status, vehicle = call(customer, base, "/api/vehicles", "POST", {
                 "type": "Car", "model": "Honda City", "reg": "KA01AB1234"})
             assert status == 200, vehicle
