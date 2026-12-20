@@ -104,12 +104,10 @@ $('#authForm').onsubmit = async e => {
   if (authMode === 'signup') { body.name = $('#authName').value.trim(); body.role = authRole; }
   try {
     const r = await api(authMode === 'signup' ? '/signup' : '/login', 'POST', body);
-    if (authMode === 'login' && r.user.role !== authRole) {
-      await api('/logout', 'POST', {}).catch(() => {});
-      throw new Error(r.user.role === 'owner'
-        ? 'This is a garage-owner account. Select “I run a garage” and log in again.'
-        : 'This is a customer account. Select “I’m a vehicle owner” and log in again.');
-    }
+    // Login is account-type agnostic: identify the account from the server
+    // and route to the correct dashboard instead of rejecting a valid login
+    // because the role toggle was left on its default selection.
+    authRole = r.user.role;
     setUser(r.user); closeModals(); $('#authForm').reset(); toast(`Welcome${authMode === 'signup' ? '' : ' back'}, ${r.user.name.split(' ')[0]}!`);
     const after = pendingAfterAuth; pendingAfterAuth = null;
     if (after) after(); else if (r.user.role === 'owner' && location.hash !== '#garage') go('garage'); else show(location.hash.slice(1) || 'home');
