@@ -1,24 +1,32 @@
-# Heeben account creation and Vercel API connection fix
+# Heeben Vercel + Render API connection
 
-The frontend sends account requests to `/api/signup` and `/api/login`. The Vercel function proxies those requests to the Python backend.
+The browser app uses same-origin `/api/*` requests. The Vercel catch-all function at
+`api/[...path].js` forwards those requests to the Python backend on Render and
+preserves the HttpOnly session cookie. This keeps login, signup and authenticated
+booking requests on the same site without browser CORS configuration.
 
-## Important fix in this package
+## Required Vercel setting
 
-The Vercel proxy now disables automatic request-body parsing so signup/login JSON is forwarded to the Python backend intact. It also forwards the session cookie back to the browser, which is required to remain logged in after signup.
-
-## Deploy steps
-
-1. Deploy this repository as a Render web service using the included `render.yaml` (free tier for initial testing).
-2. Wait for Render to finish deploying.
-3. Open `https://YOUR-RENDER-SERVICE.onrender.com/healthz`. It must show `ok`.
-4. In Vercel → Project → Settings → Environment Variables, add:
+1. Deploy this repository to Vercel.
+2. Deploy the Python backend on Render using the included `render.yaml`.
+3. In Vercel → Project → Settings → Environment Variables, add:
    - Name: `HEEBEN_API_URL`
-   - Value: `https://YOUR-RENDER-SERVICE.onrender.com` (no trailing slash; use your real Render URL)
-   - Environments: Production, Preview, Development as needed.
-5. Save, then redeploy the Vercel project.
-6. Test `https://YOUR-HEEBEN-DOMAIN/api/me`. When logged out it should return `{"user":null}`.
-7. Create a new customer account, then create a garage-owner account with a different email address.
+   - Value: the exact Render service origin, e.g. `https://your-service.onrender.com`
+   - Do not add a trailing slash.
+   - Enable Production, Preview and Development as needed.
+4. Save and redeploy the Vercel project so the function receives the variable.
+5. Open `https://YOUR-HEEBEN-DOMAIN/api/me`. Logged out, it should return
+   `{"user":null}`. A 503 means the environment variable is missing; a 502 means
+   Vercel cannot reach the Render backend.
+6. Test both account types with separate email addresses, then test garage
+   creation and a customer booking.
 
-## Free-tier data warning
+## Persistent data
 
-The included Render configuration uses the free plan and stores SQLite at `/tmp/heeben.db`. Account creation and login can be tested, but the database is temporary and can be erased when the free service restarts or redeploys. Do not use this setup for real customer bookings until durable database storage is configured.
+Keep `HEEBEN_DEMO=0` and `HEEBEN_DB=/data/heeben.db` on Render. The SQLite
+database must remain on the persistent disk mounted at `/data`; an ephemeral
+filesystem can erase customer accounts and bookings after a restart or deploy.
+Do not enable demo mode on the public production service.
+
+The Render service must be live and its `/healthz` endpoint must return `ok`.
+Use the exact Render URL from the service dashboard rather than guessing it.
