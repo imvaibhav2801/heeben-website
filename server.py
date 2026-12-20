@@ -99,11 +99,29 @@ def check_pw(pw, h, salt):
 
 _attempts, _lock = {}, threading.Lock()
 def rate_limited(key, limit=8, window=300):
+    """Record an event and report whether it exceeded its limit."""
     t = time.time()
     with _lock:
         a = [x for x in _attempts.get(key, []) if t - x < window]
         a.append(t); _attempts[key] = a
         return len(a) > limit
+
+
+def attempts_blocked(key, limit=8, window=300):
+    """Check a login failure bucket without counting a successful attempt."""
+    t = time.time()
+    with _lock:
+        a = [x for x in _attempts.get(key, []) if t - x < window]
+        if a: _attempts[key] = a
+        else: _attempts.pop(key, None)
+        return len(a) >= limit
+
+
+def record_failed_attempt(key, window=300):
+    t = time.time()
+    with _lock:
+        a = [x for x in _attempts.get(key, []) if t - x < window]
+        a.append(t); _attempts[key] = a
 
 
 def send_email(to_email, subject, body):
@@ -257,9 +275,14 @@ def signup(x):
 @route("POST", "/api/login")
 def login(x):
     email = s(x.body.get("email"), 120, "Email").lower(); pw = x.body.get("password") or ""
-    need(not rate_limited("login:" + x.ip + email), "Too many attempts. Wait a few minutes and try again.", 429)
+    key = "login:" + x.ip + ":" + email
+    need(not attempts_blocked(key), "Too many failed attempts. Wait a few minutes and try again.", 429)
     u = x.c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-    need(u and isinstance(pw, str) and check_pw(pw, u["pw_hash"], u["salt"]), "Incorrect email or password", 401)
+    if not (u and isinstance(pw, str) and check_pw(pw, u["pw_hash"], u["salt"])):
+        record_failed_attempt(key)
+        raise ApiError(401, "Incorrect email or password")
+    # Successful logins must not consume the failed-attempt allowance.
+    with _lock: _attempts.pop(key, None)
     return dict(user=user_dict(u)), new_session(x.c, u["id"])
 
 @route("POST", "/api/logout")
